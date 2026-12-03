@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>67点击大赛</title>
+<style>
+:root{--a:#ffd6d6;--b:#d6e6ff;--ca:#e5484d;--cb:#2f6fed;--ink:#111}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--a:#4a2326;--b:#1f3358;--ink:#000}}
+:root[data-theme="dark"]{--a:#4a2326;--b:#1f3358;--ink:#000}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--ink);overflow:hidden;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#app{position:relative;height:100%;display:flex;flex-direction:column}
+.half{overflow:hidden;flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.top{background:var(--a);transform:rotate(180deg);padding-bottom:env(safe-area-inset-bottom,0px)}
+.bottom{background:var(--b);padding-bottom:env(safe-area-inset-bottom,0px)}
+.top{--c:var(--ca)}.bottom{--c:var(--cb)}
+.line{height:6px;background:#000;flex:none;z-index:2}
+.count{font-size:22px;font-weight:700;color:var(--c)}
+.finger{font-size:44px;line-height:1;transform:translateY(0)}
+.finger.tap{animation:bob .16s ease-out}
+@keyframes bob{0%{transform:translateY(0)}45%{transform:translateY(26px)}100%{transform:translateY(0)}}
+.circle{width:min(46vw,38vh);height:min(46vw,38vh);border-radius:50%;border:6px solid var(--c);background:#fff;color:var(--c);font-size:min(16vw,12vh);font-weight:800;display:flex;align-items:center;justify-content:center;transition:transform .05s,opacity .2s;cursor:pointer;touch-action:none}
+.circle.pressed{transform:scale(.92)}
+.circle.off{opacity:.45}
+.msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:44px;font-weight:800;color:var(--c);background:rgba(255,255,255,.82);text-align:center;line-height:1.3;pointer-events:none}
+.msg.show{display:flex}
+.msg small{display:block;font-size:20px;font-weight:600}
+.count,.finger,.circle{position:relative;z-index:1}
+.drop{position:absolute;top:-60px;z-index:0;font-weight:800;color:var(--c);pointer-events:none;animation:fall linear forwards;opacity:.9}
+@keyframes fall{0%{transform:translateY(0) rotate(0deg)}100%{transform:translateY(75vh) rotate(var(--r))}}
+#adj{display:flex;align-items:center;gap:10px;pointer-events:auto}
+#adj button{width:44px;height:44px;border-radius:50%;border:3px solid #fff;background:#000;color:#fff;font-size:26px;font-weight:700;line-height:1;padding:0}
+#center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
+#timer{background:#000;color:#fff;font-size:30px;font-weight:800;padding:6px 20px;border-radius:999px;border:3px solid #fff;min-width:110px;text-align:center;font-variant-numeric:tabular-nums}
+#start{pointer-events:auto;font-size:20px;font-weight:700;padding:10px 28px;border-radius:999px;border:3px solid #fff;background:#000;color:#fff}
+</style>
+</head>
+<body>
+<div id="app">
+  <section class="half top" id="p1">
+    <div class="count">0</div><div class="finger">👆</div><div class="circle off">67</div><div class="msg"></div>
+  </section>
+  <div class="line"></div>
+  <section class="half bottom" id="p2">
+    <div class="count">0</div><div class="finger">👆</div><div class="circle off">67</div><div class="msg"></div>
+  </section>
+  <div id="center"><div id="adj"><button id="minus">−</button><div id="timer">10.0</div><button id="plus">+</button></div><button id="start">开始</button></div>
+</div>
+<script>
+(function(){
+  var DURATION = 10; // 比赛秒数
+  var state = 'idle', scores = [0,0], endAt = 0, tick = null;
+  var ps = [document.getElementById('p1'), document.getElementById('p2')];
+  var timer = document.getElementById('timer'), startBtn = document.getElementById('start');
+  var els = ps.map(function(p){return {count:p.querySelector('.count'),finger:p.querySelector('.finger'),circle:p.querySelector('.circle'),msg:p.querySelector('.msg')};});
+
+  function say(){
+    try{
+      var s = window.speechSynthesis; if(!s) return;
+      s.cancel();
+      var u = new SpeechSynthesisUtterance('六十七');
+      u.lang = 'zh-CN'; u.rate = 1.8; s.speak(u);
+    }catch(e){}
+  }
+  var adj = document.getElementById('adj');
+  function drop(i){
+    var d = document.createElement('div');
+    d.className = 'drop'; d.textContent = '67';
+    d.style.left = (Math.random()*84 + 3) + '%';
+    d.style.fontSize = (22 + Math.random()*26) + 'px';
+    d.style.animationDuration = (0.9 + Math.random()*0.8) + 's';
+    d.style.setProperty('--r', (Math.random()*120 - 60) + 'deg');
+    d.addEventListener('animationend', function(){ d.remove(); });
+    ps[i].appendChild(d);
+  }
+  function setDur(n){
+    if(state !== 'idle' && state !== 'over') return;
+    DURATION = Math.min(60, Math.max(5, n));
+    timer.textContent = DURATION.toFixed(1);
+  }
+  document.getElementById('minus').addEventListener('click', function(){ setDur(DURATION - 5); });
+  document.getElementById('plus').addEventListener('click', function(){ setDur(DURATION + 5); });
+  function setOff(off){ els.forEach(function(e){ e.circle.classList.toggle('off', off); }); }
+  function render(){ els.forEach(function(e,i){ e.count.textContent = scores[i]; }); }
+
+  els.forEach(function(e,i){
+    e.circle.addEventListener('pointerdown', function(ev){
+      ev.preventDefault();
+      if(state !== 'playing') return;
+      scores[i]++; render();
+      e.circle.classList.add('pressed');
+      e.finger.classList.remove('tap'); void e.finger.offsetWidth; e.finger.classList.add('tap');
+      say(); drop(i);
+    });
+    ['pointerup','pointerleave','pointercancel'].forEach(function(t){
+      e.circle.addEventListener(t, function(){ e.circle.classList.remove('pressed'); });
+    });
+  });
+
+  function startGame(){
+    scores = [0,0]; render();
+    els.forEach(function(e){ e.msg.classList.remove('show'); });
+    startBtn.style.display = 'none'; adj.querySelectorAll('button').forEach(function(b){ b.style.visibility = 'hidden'; });
+    state = 'countdown';
+    var n = 3; timer.textContent = n;
+    var cd = setInterval(function(){
+      n--;
+      if(n > 0){ timer.textContent = n; return; }
+      clearInterval(cd);
+      state = 'playing'; setOff(false);
+      endAt = performance.now() + DURATION*1000;
+      tick = setInterval(update, 50); update();
+    }, 1000);
+  }
+  function update(){
+    var left = Math.max(0, endAt - performance.now());
+    timer.textContent = (left/1000).toFixed(1);
+    if(left <= 0) finish();
+  }
+  function finish(){
+    clearInterval(tick); state = 'over'; setOff(true);
+    try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(e){}
+    var a = scores[0], b = scores[1];
+    els.forEach(function(e,i){
+      var mine = scores[i], other = scores[1-i];
+      var t = a === b ? '平局' : (mine > other ? '🏆 获胜' : '败北');
+      e.msg.innerHTML = t + '<small>' + mine + ' 次</small>';
+      e.msg.classList.add('show');
+    });
+    timer.textContent = '时间到';
+    startBtn.textContent = '再来一局'; startBtn.style.display = '';
+    adj.querySelectorAll('button').forEach(function(b){ b.style.visibility = ''; });
+  }
+  startBtn.addEventListener('click', function(){ if(state==='idle'||state==='over') startGame(); });
+  document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  timer.textContent = DURATION.toFixed(1);
+})();
+</script>
+</body>
+</html>
